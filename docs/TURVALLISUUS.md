@@ -10,8 +10,8 @@ Tila: ✅ kunnossa · ⚠️ tiedossa oleva puute · ➖ ei koske tätä sovellu
 | 1 | Syötteen validointi | Kaikki tarkistetaan palvelimella; tyyppi, pituus, kielletyt merkit | `validateMessage()`; lisäksi CHECK-rajoitteet tietokannassa | 6 yksikkötestiä + 400-testi | ✅ |
 | 2 | SQL-injektio | Vain parametrisoidut kyselyt | `prepare().bind()` kaikissa kyselyissä | `SQL-injektio…` | ✅ |
 | 3 | XSS | Kaikki tulostettava data escapoidaan; CSP estää inline-skriptit | `escapeHtml()`; CSP `default-src 'none'` | `XSS…`, `escapeHtml` | ✅ |
-| 4 | CSRF | POST vain saman sivuston lomakkeelta | `Origin`-otsakkeen tarkistus | 2 CSRF-testiä | ✅ |
-| 5 | Tietoturvaotsakkeet | CSP, nosniff, Referrer-Policy, frame-ancestors, Permissions-Policy, COOP | `SECURITY_HEADERS` kaikkiin vastauksiin, myös virheisiin | `GET /`, 404-testi | ✅ |
+| 4 | CSRF | POST vain saman originin lomakkeelta | `Origin` täsmää, tai Origin puuttuu/`null` ja `Sec-Fetch-Site: same-origin` (`same-site` ei kelpaa) | 6 CSRF-testiä | ✅ |
+| 5 | Tietoturvaotsakkeet | CSP, nosniff, Referrer-Policy `same-origin`, frame-ancestors, Permissions-Policy, COOP | `SECURITY_HEADERS` kaikkiin vastauksiin, myös virheisiin | `GET /`, 404-testi | ✅ |
 | 6 | Pyynnön koko | Rajoitettu | 4 KB, 413 | 413-testi | ✅ |
 | 7 | Sisältötyyppi | Vain lomakedata POSTissa | 415 muille | 415-testi | ✅ |
 | 8 | Virheilmoitukset | Ei sisäisiä tietoja käyttäjälle | Yleinen 500-viesti, yksityiskohdat lokiin | – | ✅ |
@@ -32,10 +32,20 @@ Tila: ✅ kunnossa · ⚠️ tiedossa oleva puute · ➖ ei koske tätä sovellu
 - **#15** Jos previewt sisältävät jotain ei-julkista: Cloudflare Access previewille.
 - **#16** Testikäytössä hyväksyttävä. Oikeassa palvelussa: tietosuojaseloste, säilytysaika ja poistopyyntöjen käsittely.
 
+### Poikkeama 0.1.0: lomake ei toiminut selaimessa
+
+`Referrer-Policy: no-referrer` sai selaimen lähettämään oman sivun lomakkeesta `Origin: null`,
+ja CSRF-tarkistus hylkäsi kaikki viestit (403). Testit eivät huomanneet, koska ne asettivat
+Origin-otsakkeen itse eivätkä jäljitelleet selaimen käytöstä.
+Korjaus 0.1.1: `same-origin`-politiikka ja `Sec-Fetch-Site`-varmistus. Regressiotestit lisätty.
+**Opittu:** turvaotsakkeiden ja CSRF-tarkistusten yhteisvaikutus kokeillaan aina oikeassa selaimessa
+Preview-osoitteessa ennen yhdistämistä.
+
 ## Miten tarkastus tehdään
 
 1. Käy taulukko läpi muutosta vasten. Uusi toiminto → uusi rivi tarvittaessa.
 2. Jokaiselle ✅-riville, jossa on testi: varmista, että testi epäonnistuu, jos suojaus poistetaan
    (tehty 0.1.0:ssa escapoinnille ja CSRF:lle).
 3. `npm audit --audit-level=moderate` → 0 löydöstä.
-4. Päivitä päivämäärä, versio ja tilat. Kirjaa muutos `CHANGELOG.md`:hen.
+4. **Kokeile Preview-osoitteessa oikealla selaimella** jokainen lomake ja toiminto (automaattiset testit eivät näe selaimen omaa käytöstä).
+5. Päivitä päivämäärä, versio ja tilat. Kirjaa muutos `CHANGELOG.md`:hen.
