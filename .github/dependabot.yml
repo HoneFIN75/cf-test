@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # npm-riippuvuudet (wrangler, vitest, …)
+  # npm dependencies (wrangler, vitest, …)
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -10,7 +10,7 @@ updates:
       dev-dependencies:
         dependency-type: development
 
-  # GitHub Actions -toimintojen versiot (SHA-lukitukset päivittyvät tätä kautta)
+  # GitHub Actions versions (SHA pins are updated through this)
   - package-ecosystem: github-actions
     directory: /
     schedule:

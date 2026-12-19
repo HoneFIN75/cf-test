@@ -1,20 +1,27 @@
-# Ohjeet tekoälyavustajalle (cf-test)
+# Instructions for the AI assistant (cf-test)
 
-Vastaa suomeksi. Älä keksi, älä oleta: tarkista Cloudflaren ohjeista (docs-työkalu) ja koodista.
+**Talk to the user in Finnish. Everything written into the system is English**: code, comments,
+identifiers, database schema, commit messages, branch names, PRs and documentation.
+Do not invent or assume: check the Cloudflare docs (docs tool) and the code.
 
-## Säännöt
-- Älä koskaan pushaa `main`-haaraan. Tee haara, push, ja pyydä käyttäjää avaamaan PR.
-- Jokaiseen muutokseen: testi, joka epäonnistuu ilman muutosta ja menee läpi sen kanssa.
-- Aja ennen pushia: `npm test` ja `npm audit --audit-level=moderate`. Molempien oltava puhtaita.
-- Päivitä samassa muutoksessa: `CHANGELOG.md` (kohta *Julkaisematon*), tarvittaessa `README.md` ja `docs/TURVALLISUUS.md`.
-- Tietokantaskeema: uusi tiedosto `migrations/000N_kuvaus.sql`. Älä muokkaa ajettuja migraatioita.
-  Migraation on toimittava myös, kun vanha koodiversio on vielä käynnissä (lisää, älä poista/nimeä uudelleen samassa julkaisussa).
-- Käyttäjän syöte: validoi palvelimella, SQL vain `prepare().bind()`, HTML vain `escapeHtml()`-kautta.
-- Ei salaisuuksia koodiin tai `wrangler.jsonc`:hen. Salaisuudet: `wrangler secret put` (ja previewille erikseen).
-- Uusi riippuvuus vain perustellusta syystä; kirjaa syy PR:ään. Asennusskriptit hyväksytään `allowScripts`-listaan vain tunnetuille paketeille.
-- Älä poista Cloudflare-resursseja (Worker, D1) ilman käyttäjän erillistä lupaa.
+## Rules
+- Never push to `main`. Create a branch, push, and ask the user to open a PR.
+- Every change gets a test that fails without the change and passes with it.
+- Before pushing, run `npm test` and `npm audit --audit-level=moderate`. Both must be clean.
+- In the same change, update `CHANGELOG.md` (*Unreleased*), and `README.md` / `SECURITY.md` when relevant.
+- Database schema: new file `migrations/000N_description.sql`. Never edit applied migrations.
+  A migration must also work while the old code version is still running (add; do not drop/rename in the same release).
+- User input: validate on the server, SQL only via `prepare().bind()`, HTML only via `escapeHtml()`.
+- UI text only via `t(locale, key)` with keys in **both** `locales/fi.json` and `locales/en.json`.
+  Finnish is the default UI language. User-entered data is never translated.
+- No secrets in code or `wrangler.jsonc`. Secrets: `wrangler secret put` (and separately for previews).
+- New dependency only for a stated reason; record the reason in the PR. Install scripts are allowed
+  (`allowScripts`) only for known packages.
+- Do not delete Cloudflare resources (Worker, D1) without the user's explicit permission.
+- Renaming the CI job changes the required status check: tell the user to update the `main-suojaus` ruleset.
 
-## Hyödyllistä
-- Tuotanto: https://cf-test.rikman.workers.dev, kanta `testi-db`
-- Previewt: kanta `testi-db-preview` (`wrangler.preview-migrations.jsonc`)
-- Riippuvuuksien lisäys/päivitys: käytä npm 11:tä (`npx npm@11 i …`). npm 10:n `npm install` kaatuu tämän riippuvuuspuun kanssa; `npm ci` toimii molemmilla.
+## Useful
+- Production: https://cf-test.rikman.workers.dev, database `testi-db`
+- Previews: database `testi-db-preview` (`wrangler.preview-migrations.jsonc`), protected by Cloudflare Access
+- Adding/updating dependencies: use npm 11 (`npx npm@11 i …`). npm 10 `npm install` fails on this
+  dependency tree; `npm ci` works with both.

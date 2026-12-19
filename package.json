@@ -1,8 +1,8 @@
 {
   "name": "cf-test",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
-  "description": "Vieraskirja – harjoitusprojekti: Cloudflare Workers + D1, testit, turvatarkastus ja CI",
+  "description": "Guestbook – template project: Cloudflare Workers + D1, tests, security review, CI and i18n",
   "type": "module",
   "engines": {
     "node": ">=22"

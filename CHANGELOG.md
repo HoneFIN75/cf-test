@@ -1,20 +1,41 @@
-# Muutosloki
+# Changelog
 
-Muoto: [Keep a Changelog](https://keepachangelog.com/fi/1.1.0/), versiointi: [SemVer](https://semver.org/lang/fi/).
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
-## [Julkaisematon]
+## [Unreleased]
+
+## [0.2.0] – 2026-12-19
+
+### Added
+- UI in two languages: Finnish (default) and English. Language switch on the page,
+  choice stored in an `HttpOnly; Secure; SameSite=Lax` cookie. Texts in `locales/fi.json` and `locales/en.json`.
+- Dates shown in Helsinki time and formatted per language.
+- 15 i18n tests: identical keys and placeholders in both languages, default language,
+  cookie handling, translated validation errors.
+
+### Changed
+- All code, comments, documentation and CI in English (project language policy).
+- `validateMessage()` returns translation keys with parameters instead of Finnish text.
+- `docs/TURVALLISUUS.md` → `SECURITY.md`.
+- CI job renamed `Testit ja tarkistukset` → `Tests and checks` (required status check in the ruleset must be updated).
+
+### Security
+- Preview URLs protected with Cloudflare Access (group *Ylläpitäjät*, OTP or passkey).
 
 ## [0.1.1] – 2026-12-19
 
-### Korjattu
-- Lomakkeen lähetys palautti selaimessa aina "Pyyntö hylätty" (403): `Referrer-Policy: no-referrer` sai selaimen lähettämään `Origin: null`. Politiikaksi `same-origin`; CSRF-tarkistus hyväksyy lisäksi `Sec-Fetch-Site: same-origin`. 5 regressiotestiä.
-- Workerin nimi `testi` → `cf-test` vastaamaan Cloudflaren Workers Builds -liitosta (osoite https://cf-test.rikman.workers.dev). Tietokantojen nimet ennallaan.
+### Fixed
+- Form submission always returned "Pyyntö hylätty" (403) in the browser: `Referrer-Policy: no-referrer`
+  made the browser send `Origin: null`. Policy changed to `same-origin`; the CSRF check also accepts
+  `Sec-Fetch-Site: same-origin`. 5 regression tests.
+- Worker name `testi` → `cf-test` to match the Cloudflare Workers Builds connection
+  (URL https://cf-test.rikman.workers.dev). Database names unchanged.
 
 ## [0.1.0] – 2026-12-19
 
-### Lisätty
-- Vieraskirja: lomake, viestilista, JSON-rajapinta `/api/messages`, terveystarkistus `/health`.
-- D1-migraatio `0001_create_messages.sql`; erilliset kannat tuotannolle ja previewille (EU).
-- Testit (21 kpl): validointi, XSS, SQL-injektio, CSRF, kokorajat, otsakkeet, reitit.
-- CI (GitHub Actions): `npm ci`, `npm audit`, testit, koontitarkistus. Dependabot.
-- Dokumentaatio: README, turvallisuustarkastus, CLAUDE.md.
+### Added
+- Guestbook: form, message list, JSON API `/api/messages`, health check `/health`.
+- D1 migration `0001_create_messages.sql`; separate databases for production and previews (EU).
+- Tests (21): validation, XSS, SQL injection, CSRF, size limits, headers, routes.
+- CI (GitHub Actions): `npm ci`, `npm audit`, tests, build check. Dependabot.
+- Documentation: README, security review, CLAUDE.md.

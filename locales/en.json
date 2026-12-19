@@ -1,0 +1,22 @@
+{
+  "app.title": "Guestbook",
+  "env.label": "Environment: {env}",
+  "lang.switch": "Language",
+  "form.name": "Name",
+  "form.message": "Message",
+  "form.honeypot": "Do not fill",
+  "form.submit": "Send",
+  "list.heading": "Latest messages",
+  "list.empty": "No messages yet.",
+  "error.name.missing": "Name is missing.",
+  "error.name.tooLong": "Name is longer than {max} characters.",
+  "error.name.invalidChars": "Name contains forbidden characters.",
+  "error.message.missing": "Message is missing.",
+  "error.message.tooLong": "Message is longer than {max} characters.",
+  "error.message.invalidChars": "Message contains forbidden characters.",
+  "http.forbidden": "Request rejected.",
+  "http.unsupportedType": "Unsupported content type.",
+  "http.tooLarge": "Request is too large.",
+  "http.notFound": "Page not found.",
+  "http.serverError": "An error occurred."
+}

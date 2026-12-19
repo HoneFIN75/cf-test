@@ -1,6 +1,8 @@
-// Vieraskirja – Cloudflare Worker + D1
-// Rakenne: reititys → validointi → tietokanta → HTML/JSON-vastaus.
-// Turvallisuusperiaatteet on kuvattu tiedostossa docs/TURVALLISUUS.md.
+// Guestbook – Cloudflare Worker + D1
+// Flow: routing → validation → database → HTML/JSON response.
+// Security principles are documented in SECURITY.md.
+
+import { formatDateTime, isSupported, langCookie, resolveLocale, t } from "./i18n.js";
 
 export const LIMITS = {
   nameMax: 50,
@@ -13,8 +15,8 @@ const SECURITY_HEADERS = {
   "Content-Security-Policy":
     "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   "X-Content-Type-Options": "nosniff",
-  // same-origin: ei vuoda osoitetta muille sivustoille, mutta oma lomake saa oikean Origin-otsakkeen.
-  // ÄLÄ vaihda no-referreriin: selain lähettää silloin lomakkeesta "Origin: null" (ks. CSRF-tarkistus).
+  // same-origin: the URL does not leak to other sites, but our own form still gets a real Origin header.
+  // DO NOT change to no-referrer: browsers then send "Origin: null" from the form (see CSRF check).
   "Referrer-Policy": "same-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Cross-Origin-Opener-Policy": "same-origin",
@@ -23,11 +25,12 @@ const SECURITY_HEADERS = {
 const CSS = `body{font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;line-height:1.5}
 form{display:grid;gap:.5rem;margin-bottom:2rem}input,textarea,button{font:inherit;padding:.5rem}
 .hp{position:absolute;left:-10000px}.error{color:#b00020}.msg{border-top:1px solid #ddd;padding:.5rem 0}
-.meta{color:#666;font-size:.85rem}.env{background:#fff3cd;padding:.25rem .5rem}`;
+.meta{color:#666;font-size:.85rem}.env{background:#fff3cd;padding:.25rem .5rem}
+.lang{text-align:right;font-size:.9rem}.lang a[aria-current]{font-weight:bold;text-decoration:none;color:inherit}`;
 
-// ---------- apufunktiot ----------
+// ---------- helpers ----------
 
-/** Escapoi tekstin HTML:ää varten (XSS-suojaus). Kaikki käyttäjän data kulkee tämän kautta. */
+/** Escape text for HTML (XSS protection). All user data goes through this. */
 export function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -37,17 +40,18 @@ export function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
-/** Merkkimäärä Unicode-koodipisteinä (sama tapa kuin SQLiten length()). */
+/** Character count in Unicode code points (same as SQLite length()). */
 function charCount(s) {
   return [...s].length;
 }
 
-// Ohjausmerkit (paitsi rivinvaihto ja sarkain) hylätään.
+// Control characters (except newline and tab) are rejected.
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 
 /**
- * Tarkistaa lomakkeen kentät. Palauttaa { ok: true, value } tai { ok: false, errors }.
- * Ei luota selaimen tarkistuksiin: kaikki tarkistetaan palvelimella.
+ * Validate form fields. Returns { ok: true, value } or { ok: false, errors }.
+ * Errors are translation keys with params, so the UI can show them in any language.
+ * Never trusts browser-side checks: everything is validated on the server.
  */
 export function validateMessage(input) {
   const errors = [];
@@ -55,14 +59,16 @@ export function validateMessage(input) {
   const message =
     typeof input.message === "string" ? input.message.replace(/\r\n/g, "\n").trim() : "";
 
-  if (!name) errors.push("Nimi puuttuu.");
-  else if (charCount(name) > LIMITS.nameMax) errors.push(`Nimi on yli ${LIMITS.nameMax} merkkiä.`);
-  else if (CONTROL_CHARS.test(name) || name.includes("\n")) errors.push("Nimessä on kiellettyjä merkkejä.");
+  if (!name) errors.push({ key: "error.name.missing" });
+  else if (charCount(name) > LIMITS.nameMax)
+    errors.push({ key: "error.name.tooLong", params: { max: LIMITS.nameMax } });
+  else if (CONTROL_CHARS.test(name) || name.includes("\n"))
+    errors.push({ key: "error.name.invalidChars" });
 
-  if (!message) errors.push("Viesti puuttuu.");
+  if (!message) errors.push({ key: "error.message.missing" });
   else if (charCount(message) > LIMITS.messageMax)
-    errors.push(`Viesti on yli ${LIMITS.messageMax} merkkiä.`);
-  else if (CONTROL_CHARS.test(message)) errors.push("Viestissä on kiellettyjä merkkejä.");
+    errors.push({ key: "error.message.tooLong", params: { max: LIMITS.messageMax } });
+  else if (CONTROL_CHARS.test(message)) errors.push({ key: "error.message.invalidChars" });
 
   return errors.length ? { ok: false, errors } : { ok: true, value: { name, message } };
 }
@@ -73,10 +79,10 @@ function withSecurityHeaders(response) {
   return r;
 }
 
-function html(body, status = 200) {
+function html(body, status = 200, extraHeaders = {}) {
   return new Response(body, {
     status,
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", ...extraHeaders },
   });
 }
 
@@ -87,8 +93,12 @@ function json(data, status = 200) {
   });
 }
 
+function redirect(location, extraHeaders = {}) {
+  return new Response(null, { status: 303, headers: { Location: location, ...extraHeaders } });
+}
+
 async function listMessages(db) {
-  // Parametrisoitu kysely: käyttäjän dataa ei koskaan liitetä SQL-merkkijonoon.
+  // Parameterised query: user data is never concatenated into SQL.
   const { results } = await db
     .prepare("SELECT id, name, message, created_at FROM messages ORDER BY id DESC LIMIT ?")
     .bind(LIMITS.listSize)
@@ -96,44 +106,51 @@ async function listMessages(db) {
   return results;
 }
 
-function page({ messages, errors = [], form = {}, environment }) {
+function languageSwitch(locale) {
+  const link = (code, label) =>
+    `<a href="/?lang=${code}" lang="${code}"${code === locale ? ' aria-current="true"' : ""}>${label}</a>`;
+  return `<nav class="lang" aria-label="${escapeHtml(t(locale, "lang.switch"))}">${link("fi", "Suomi")} | ${link("en", "English")}</nav>`;
+}
+
+function page({ locale, messages, errors = [], form = {}, environment }) {
+  const tr = (key, params) => escapeHtml(t(locale, key, params));
   const errorHtml = errors.length
-    ? `<ul class="error" role="alert">${errors.map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
+    ? `<ul class="error" role="alert">${errors.map((e) => `<li>${tr(e.key, e.params)}</li>`).join("")}</ul>`
     : "";
   const envHtml =
     environment && environment !== "production"
-      ? `<p class="env">Ympäristö: ${escapeHtml(environment)}</p>`
+      ? `<p class="env">${tr("env.label", { env: environment })}</p>`
       : "";
   const list = messages.length
     ? messages
         .map(
           (m) =>
-            `<article class="msg"><div class="meta">${escapeHtml(m.name)} · ${escapeHtml(m.created_at)}</div><p>${escapeHtml(m.message).replaceAll("\n", "<br>")}</p></article>`,
+            `<article class="msg"><div class="meta">${escapeHtml(m.name)} · <time datetime="${escapeHtml(m.created_at)}">${escapeHtml(formatDateTime(m.created_at, locale))}</time></div><p>${escapeHtml(m.message).replaceAll("\n", "<br>")}</p></article>`,
         )
         .join("")
-    : "<p>Ei vielä viestejä.</p>";
+    : `<p>${tr("list.empty")}</p>`;
 
   return `<!doctype html>
-<html lang="fi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vieraskirja</title><link rel="stylesheet" href="/style.css"></head>
-<body>${envHtml}<h1>Vieraskirja</h1>${errorHtml}
+<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${tr("app.title")}</title><link rel="stylesheet" href="/style.css"></head>
+<body>${languageSwitch(locale)}${envHtml}<h1>${tr("app.title")}</h1>${errorHtml}
 <form method="post" action="/messages">
-<label>Nimi <input name="name" maxlength="${LIMITS.nameMax}" required value="${escapeHtml(form.name ?? "")}"></label>
-<label>Viesti <textarea name="message" maxlength="${LIMITS.messageMax}" rows="4" required>${escapeHtml(form.message ?? "")}</textarea></label>
-<label class="hp" aria-hidden="true">Älä täytä <input name="website" tabindex="-1" autocomplete="off"></label>
-<button type="submit">Lähetä</button>
+<label>${tr("form.name")} <input name="name" maxlength="${LIMITS.nameMax}" required value="${escapeHtml(form.name ?? "")}"></label>
+<label>${tr("form.message")} <textarea name="message" maxlength="${LIMITS.messageMax}" rows="4" required>${escapeHtml(form.message ?? "")}</textarea></label>
+<label class="hp" aria-hidden="true">${tr("form.honeypot")} <input name="website" tabindex="-1" autocomplete="off"></label>
+<button type="submit">${tr("form.submit")}</button>
 </form>
-<section><h2>Viimeisimmät viestit</h2>${list}</section>
+<section><h2>${tr("list.heading")}</h2>${list}</section>
 </body></html>`;
 }
 
 /**
- * CSRF-suojaus: POST hyväksytään vain saman originin lomakkeelta.
- * 1) Origin täsmää → hyväksytään.
- * 2) Origin puuttuu tai on "null" (esim. tiukka Referrer-Policy) → hyväksytään vain, jos
- *    selain kertoo Sec-Fetch-Site: same-origin. Sivuston skriptit eivät voi asettaa Sec-Fetch-*-otsakkeita.
- *    "same-site" EI kelpaa: muut *.workers.dev-aliverkkotunnukset ovat samaa sivustoa.
- * 3) Muuten hylätään.
+ * CSRF protection: POST is accepted only from a same-origin form.
+ * 1) Origin matches → accept.
+ * 2) Origin missing or "null" (e.g. strict Referrer-Policy) → accept only if the browser says
+ *    Sec-Fetch-Site: same-origin. Page scripts cannot set Sec-Fetch-* headers.
+ *    "same-site" is NOT enough: other *.workers.dev subdomains count as the same site.
+ * 3) Otherwise reject.
  */
 function isSameOrigin(request) {
   const origin = request.headers.get("Origin");
@@ -141,27 +158,30 @@ function isSameOrigin(request) {
   return request.headers.get("Sec-Fetch-Site") === "same-origin";
 }
 
-async function handleCreate(request, env) {
-  if (!isSameOrigin(request)) return html("Pyyntö hylätty.", 403);
+async function handleCreate(request, env, locale) {
+  if (!isSameOrigin(request)) return html(t(locale, "http.forbidden"), 403);
 
   const type = request.headers.get("Content-Type") || "";
-  if (!type.startsWith("application/x-www-form-urlencoded")) return html("Väärä sisältötyyppi.", 415);
+  if (!type.startsWith("application/x-www-form-urlencoded"))
+    return html(t(locale, "http.unsupportedType"), 415);
 
   const declared = Number(request.headers.get("Content-Length") || 0);
-  if (declared > LIMITS.bodyMaxBytes) return html("Pyyntö on liian suuri.", 413);
+  if (declared > LIMITS.bodyMaxBytes) return html(t(locale, "http.tooLarge"), 413);
   const raw = await request.text();
-  if (new TextEncoder().encode(raw).length > LIMITS.bodyMaxBytes) return html("Pyyntö on liian suuri.", 413);
+  if (new TextEncoder().encode(raw).length > LIMITS.bodyMaxBytes)
+    return html(t(locale, "http.tooLarge"), 413);
 
   const params = new URLSearchParams(raw);
 
-  // Hunajapurkki: ihminen ei näe kenttää, botti täyttää sen. Vastataan kuin onnistuisi.
-  if (params.get("website")) return Response.redirect(new URL("/", request.url).toString(), 303);
+  // Honeypot: humans do not see the field, bots fill it. Respond as if it succeeded.
+  if (params.get("website")) return redirect(new URL("/", request.url).toString());
 
   const result = validateMessage({ name: params.get("name"), message: params.get("message") });
   if (!result.ok) {
     const messages = await listMessages(env.DB);
     return html(
       page({
+        locale,
         messages,
         errors: result.errors,
         form: { name: params.get("name") ?? "", message: params.get("message") ?? "" },
@@ -175,16 +195,22 @@ async function handleCreate(request, env) {
     .bind(result.value.name, result.value.message)
     .run();
 
-  // Post/Redirect/Get: sivun päivitys ei lähetä viestiä uudelleen.
-  return Response.redirect(new URL("/", request.url).toString(), 303);
+  // Post/Redirect/Get: refreshing the page does not resend the message.
+  return redirect(new URL("/", request.url).toString());
 }
 
 async function route(request, env) {
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
   const method = request.method;
+  const locale = resolveLocale(request);
 
   if (pathname === "/" && (method === "GET" || method === "HEAD")) {
-    return html(page({ messages: await listMessages(env.DB), environment: env.ENVIRONMENT }));
+    const lang = url.searchParams.get("lang");
+    if (lang && isSupported(lang)) {
+      return redirect(new URL("/", request.url).toString(), { "Set-Cookie": langCookie(lang) });
+    }
+    return html(page({ locale, messages: await listMessages(env.DB), environment: env.ENVIRONMENT }));
   }
   if (pathname === "/style.css" && method === "GET") {
     return new Response(CSS, {
@@ -192,7 +218,7 @@ async function route(request, env) {
     });
   }
   if (pathname === "/messages") {
-    if (method === "POST") return handleCreate(request, env);
+    if (method === "POST") return handleCreate(request, env, locale);
     return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
   }
   if (pathname === "/api/messages") {
@@ -201,7 +227,7 @@ async function route(request, env) {
   }
   if (pathname === "/health" && method === "GET") return json({ status: "ok" });
 
-  return html("Sivua ei löytynyt.", 404);
+  return html(t(locale, "http.notFound"), 404);
 }
 
 export default {
@@ -209,9 +235,9 @@ export default {
     try {
       return withSecurityHeaders(await route(request, env));
     } catch (err) {
-      // Yksityiskohdat lokiin, käyttäjälle vain yleinen virhe (ei vuoda sisäisiä tietoja).
+      // Details go to the log; the user only sees a generic error (no internal details leak).
       console.error("Unhandled error", err);
-      return withSecurityHeaders(html("Palvelussa tapahtui virhe.", 500));
+      return withSecurityHeaders(html(t(resolveLocale(request), "http.serverError"), 500));
     }
   },
 };
