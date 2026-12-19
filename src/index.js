@@ -13,7 +13,9 @@ const SECURITY_HEADERS = {
   "Content-Security-Policy":
     "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
+  // same-origin: ei vuoda osoitetta muille sivustoille, mutta oma lomake saa oikean Origin-otsakkeen.
+  // ÄLÄ vaihda no-referreriin: selain lähettää silloin lomakkeesta "Origin: null" (ks. CSRF-tarkistus).
+  "Referrer-Policy": "same-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Cross-Origin-Opener-Policy": "same-origin",
 };
@@ -125,11 +127,18 @@ function page({ messages, errors = [], form = {}, environment }) {
 </body></html>`;
 }
 
-/** CSRF-suojaus: POST hyväksytään vain saman sivuston lomakkeelta. */
+/**
+ * CSRF-suojaus: POST hyväksytään vain saman originin lomakkeelta.
+ * 1) Origin täsmää → hyväksytään.
+ * 2) Origin puuttuu tai on "null" (esim. tiukka Referrer-Policy) → hyväksytään vain, jos
+ *    selain kertoo Sec-Fetch-Site: same-origin. Sivuston skriptit eivät voi asettaa Sec-Fetch-*-otsakkeita.
+ *    "same-site" EI kelpaa: muut *.workers.dev-aliverkkotunnukset ovat samaa sivustoa.
+ * 3) Muuten hylätään.
+ */
 function isSameOrigin(request) {
   const origin = request.headers.get("Origin");
-  if (!origin) return false;
-  return origin === new URL(request.url).origin;
+  if (origin && origin !== "null") return origin === new URL(request.url).origin;
+  return request.headers.get("Sec-Fetch-Site") === "same-origin";
 }
 
 async function handleCreate(request, env) {

@@ -4,7 +4,10 @@ Muoto: [Keep a Changelog](https://keepachangelog.com/fi/1.1.0/), versiointi: [Se
 
 ## [Julkaisematon]
 
+## [0.1.1] – 2026-12-19
+
 ### Korjattu
+- Lomakkeen lähetys palautti selaimessa aina "Pyyntö hylätty" (403): `Referrer-Policy: no-referrer` sai selaimen lähettämään `Origin: null`. Politiikaksi `same-origin`; CSRF-tarkistus hyväksyy lisäksi `Sec-Fetch-Site: same-origin`. 5 regressiotestiä.
 - Workerin nimi `testi` → `cf-test` vastaamaan Cloudflaren Workers Builds -liitosta (osoite https://cf-test.rikman.workers.dev). Tietokantojen nimet ennallaan.
 
 ## [0.1.0] – 2026-12-19

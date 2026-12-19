@@ -4,9 +4,10 @@ import { escapeHtml, LIMITS, validateMessage } from "../src/index.js";
 
 const BASE = "https://example.com";
 
-function post(body, { origin = BASE, type = "application/x-www-form-urlencoded" } = {}) {
+function post(body, { origin = BASE, type = "application/x-www-form-urlencoded", fetchSite } = {}) {
   const headers = { "Content-Type": type };
   if (origin) headers.Origin = origin;
+  if (fetchSite) headers["Sec-Fetch-Site"] = fetchSite;
   return SELF.fetch(`${BASE}/messages`, {
     method: "POST",
     headers,
@@ -73,7 +74,7 @@ describe("GET /", () => {
     expect(res.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
     expect(res.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
-    expect(res.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(res.headers.get("Referrer-Policy")).toBe("same-origin");
     expect(await res.text()).toContain("Ei vielä viestejä.");
   });
 });
@@ -111,6 +112,35 @@ describe("POST /messages", () => {
   it("CSRF: hylkää pyynnön toiselta sivustolta", async () => {
     expect((await post({ name: "a", message: "b" }, { origin: "https://evil.example" })).status).toBe(403);
     expect(await countMessages()).toBe(0);
+  });
+
+  // Regressio 0.1.0: Referrer-Policy: no-referrer sai Chromen lähettämään oman sivun
+  // lomakkeesta "Origin: null", ja kaikki viestit hylättiin (403).
+  it("Referrer-Policy ei saa olla no-referrer (selain lähettäisi Origin: null)", async () => {
+    const res = await SELF.fetch(`${BASE}/`);
+    expect(res.headers.get("Referrer-Policy")).toBe("same-origin");
+  });
+
+  it("CSRF: hyväksyy oman sivun lomakkeen, kun Origin on null (Sec-Fetch-Site: same-origin)", async () => {
+    const res = await post({ name: "Tuomo", message: "Hei" }, { origin: "null", fetchSite: "same-origin" });
+    expect(res.status).toBe(303);
+    expect(await countMessages()).toBe(1);
+  });
+
+  it("CSRF: hyväksyy, kun Origin puuttuu mutta Sec-Fetch-Site on same-origin", async () => {
+    const res = await post({ name: "Tuomo", message: "Hei" }, { origin: null, fetchSite: "same-origin" });
+    expect(res.status).toBe(303);
+  });
+
+  it("CSRF: hylkää Origin: null toiselta sivustolta (Sec-Fetch-Site: cross-site)", async () => {
+    const res = await post({ name: "a", message: "b" }, { origin: "null", fetchSite: "cross-site" });
+    expect(res.status).toBe(403);
+    expect(await countMessages()).toBe(0);
+  });
+
+  it("CSRF: hylkää same-site-pyynnön (toinen *.workers.dev-aliverkkotunnus)", async () => {
+    const res = await post({ name: "a", message: "b" }, { origin: "null", fetchSite: "same-site" });
+    expect(res.status).toBe(403);
   });
 
   it("hylkää väärän sisältötyypin (415)", async () => {
