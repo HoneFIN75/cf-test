@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # npm-riippuvuudet (wrangler, vitest, …)
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dev-dependencies:
+        dependency-type: development
+
+  # GitHub Actions -toimintojen versiot (SHA-lukitukset päivittyvät tätä kautta)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

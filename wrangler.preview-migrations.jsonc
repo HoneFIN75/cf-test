@@ -1,0 +1,14 @@
+{
+  // Käytetään VAIN preview-tietokannan migraatioihin (npm run db:migrate:preview).
+  // Pidä database_name ja database_id samoina kuin wrangler.jsonc:n previews-lohkossa.
+  "name": "testi",
+  "compatibility_date": "2026-12-17",
+  "d1_databases": [
+    {
+      "binding": "PREVIEW_DB",
+      "database_name": "testi-db-preview",
+      "database_id": "4ecd133c-96b9-4cce-bc2a-4d527e653919",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

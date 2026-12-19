@@ -1,0 +1,49 @@
+name: CI
+
+# Ajetaan jokaisessa pull requestissa ja jokaisessa main-haaran muutoksessa.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Vähimmät oikeudet: työnkulku voi vain lukea koodia.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Testit ja tarkistukset
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Toiminnot on lukittu commit-tunnisteeseen (SHA), ei liikkuvaan versiotagiin.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # Lukitiedosto on tehty npm 11:llä (npm 10:n asennusvirhe tämän riippuvuuspuun kanssa).
+      - name: Päivitä npm
+        run: npm install -g npm@11
+
+      - name: Asenna riippuvuudet lukitiedoston mukaan
+        run: npm ci
+
+      - name: Riippuvuuksien haavoittuvuustarkistus
+        run: npm audit --audit-level=moderate
+
+      - name: Testit
+        run: npm test
+
+      - name: Workerin koontitarkistus (ei julkaise)
+        run: npx wrangler deploy --dry-run --outdir dist
+        env:
+          WRANGLER_SEND_METRICS: "false"
