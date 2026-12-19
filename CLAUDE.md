@@ -15,6 +15,6 @@ Vastaa suomeksi. Älä keksi, älä oleta: tarkista Cloudflaren ohjeista (docs-t
 - Älä poista Cloudflare-resursseja (Worker, D1) ilman käyttäjän erillistä lupaa.
 
 ## Hyödyllistä
-- Tuotanto: https://testi.rikman.workers.dev, kanta `testi-db`
+- Tuotanto: https://cf-test.rikman.workers.dev, kanta `testi-db`
 - Previewt: kanta `testi-db-preview` (`wrangler.preview-migrations.jsonc`)
 - Riippuvuuksien lisäys/päivitys: käytä npm 11:tä (`npx npm@11 i …`). npm 10:n `npm install` kaatuu tämän riippuvuuspuun kanssa; `npm ci` toimii molemmilla.

@@ -5,7 +5,7 @@ versionhallinta, testit, turvatarkastus, automaattinen julkaisu ja dokumentointi
 
 | | |
 |---|---|
-| Tuotanto | https://testi.rikman.workers.dev |
+| Tuotanto | https://cf-test.rikman.workers.dev |
 | Preview | jokaiselle haaralle oma osoite (näkyy PR:ssä) |
 | Alusta | Cloudflare Workers (ilmaistaso) + D1 (SQLite) |
 | Tietokannat | `testi-db` (tuotanto), `testi-db-preview` (previewt) – molemmat EU-lainkäyttöalueella |
@@ -72,7 +72,7 @@ npm run dev                # http://localhost:8787
 
 Jos testi epäonnistuu, julkaisu pysähtyy ja vanha versio jää voimaan.
 
-**Paluu edelliseen versioon:** Cloudflare → Workers & Pages → testi → Deployments → aiempi versio → Rollback,
+**Paluu edelliseen versioon:** Cloudflare → Workers & Pages → cf-test → Deployments → aiempi versio → Rollback,
 tai GitHubissa *Revert* PR:lle. Huom: rollback ei peru tietokantamigraatioita.
 
 ## Dokumentit
