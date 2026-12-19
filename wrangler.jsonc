@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // Workerin nimi = osoite https://cf-test.rikman.workers.dev
+  // Worker name = URL https://cf-test.rikman.workers.dev
   "name": "cf-test",
   "main": "src/index.js",
   "compatibility_date": "2026-12-17",
@@ -9,7 +9,7 @@
   "upload_source_maps": true,
   "observability": { "enabled": true },
 
-  // TUOTANTO: main-haara
+  // PRODUCTION: main branch
   "vars": { "ENVIRONMENT": "production" },
   "d1_databases": [
     {
@@ -20,7 +20,7 @@
     }
   ],
 
-  // PREVIEW: kaikki muut haarat. Oma tietokanta, ettei testaus koske tuotantodataan.
+  // PREVIEW: all other branches. Separate database so testing never touches production data.
   "previews": {
     "vars": { "ENVIRONMENT": "preview" },
     "d1_databases": [

@@ -1,82 +1,94 @@
-# cf-test – Vieraskirja
+# cf-test – Guestbook
 
-Harjoitusprojekti, jolla opetellaan tekemään Cloudflare-sovellus "kirjan mukaan":
-versionhallinta, testit, turvatarkastus, automaattinen julkaisu ja dokumentointi.
+Practice and template project for building Cloudflare apps "by the book":
+version control, tests, security review, automatic deployment, documentation and i18n.
 
 | | |
 |---|---|
-| Tuotanto | https://cf-test.rikman.workers.dev |
-| Preview | jokaiselle haaralle oma osoite (näkyy PR:ssä) |
-| Alusta | Cloudflare Workers (ilmaistaso) + D1 (SQLite) |
-| Tietokannat | `testi-db` (tuotanto), `testi-db-preview` (previewt) – molemmat EU-lainkäyttöalueella |
+| Production | https://cf-test.rikman.workers.dev (public) |
+| Preview | one URL per branch (shown in the build log / PR), **protected by Cloudflare Access** |
+| Platform | Cloudflare Workers (free plan) + D1 (SQLite) |
+| Databases | `testi-db` (production), `testi-db-preview` (previews) – both in the EU jurisdiction |
+| UI languages | Finnish (default), English |
 
-## Mitä sovellus tekee
+## What the app does
 
-Vieraskirja: lomake (nimi + viesti) ja lista 20 viimeisimmästä viestistä.
+A guestbook: a form (name + message) and a list of the 20 latest messages.
 
-| Reitti | Metodi | Kuvaus |
+| Route | Method | Description |
 |---|---|---|
-| `/` | GET | Sivu: lomake ja viestit |
-| `/messages` | POST | Tallentaa viestin (lomake), ohjaa takaisin etusivulle (303) |
-| `/api/messages` | GET | Viestit JSON-muodossa |
-| `/health` | GET | Terveystarkistus `{"status":"ok"}` |
-| `/style.css` | GET | Tyylit |
+| `/` | GET | Page: form and messages. `?lang=fi\|en` sets the language and redirects back to `/` |
+| `/messages` | POST | Stores a message (form), redirects to the front page (303) |
+| `/api/messages` | GET | Messages as JSON |
+| `/health` | GET | Health check `{"status":"ok"}` |
+| `/style.css` | GET | Styles |
 
-Rajat: nimi 1–50 merkkiä, viesti 1–500 merkkiä, pyyntö enintään 4 KB.
+Limits: name 1–50 characters, message 1–500 characters, request at most 4 KB.
 
-## Tietomalli
+## Languages (i18n)
 
-`migrations/0001_create_messages.sql`
+- Everything in code, docs, commits and the database schema is **English**.
+- The **UI defaults to Finnish**; users can switch to English. The choice is stored in an
+  `HttpOnly; Secure; SameSite=Lax` cookie `lang`. `Accept-Language` is deliberately ignored.
+- All UI texts live in `locales/fi.json` and `locales/en.json`. No UI text is hard-coded.
+- `t(locale, key, params)` throws on a missing key; tests check that both files have the same keys
+  and placeholders, so a missing translation fails CI.
+- Dates are shown in Helsinki time and formatted per language (`19.12.2026 klo 12.05` / `19 Dec 2026, 12:05`).
+- User-entered data (names, messages) is never translated.
 
-| Sarake | Tyyppi | Huom. |
+## Data model
+
+`migrations/0001_create_messages.sql` (its comment is in Finnish; applied migrations are never edited)
+
+| Column | Type | Notes |
 |---|---|---|
-| id | INTEGER | pääavain |
-| name | TEXT | 1–50 merkkiä (CHECK) |
-| message | TEXT | 1–500 merkkiä (CHECK) |
+| id | INTEGER | primary key |
+| name | TEXT | 1–50 characters (CHECK) |
+| message | TEXT | 1–500 characters (CHECK) |
 | created_at | TEXT | ISO 8601, UTC |
 
-Skeemamuutokset tehdään **aina uutena migraatiotiedostona** (`0002_…sql`), ei muokkaamalla vanhaa.
+Schema changes are **always a new migration file** (`0002_…sql`).
 
-## Työnkulku
+## Workflow
 
 ```
-haara → push → Cloudflare Preview + GitHub CI (testit, audit) → pull request → tarkistus → merge mainiin → tuotantojulkaisu
+branch → push → Cloudflare Preview + GitHub CI (tests, audit) → pull request → review → merge to main → production deploy
 ```
 
-1. `git switch -c kuvaava-nimi`
-2. Muutos + testit → `npm test`
-3. Push → PR. CI:n pitää olla vihreä, Preview-linkki tarkistetaan.
-4. Merge mainiin → Cloudflare ajaa migraatiot ja julkaisee.
+1. `git switch -c descriptive-name`
+2. Change + tests → `npm test`
+3. Push → PR. CI must be green; check the Preview URL in a real browser.
+4. Merge to main → Cloudflare runs migrations and deploys.
 
-`main`-haaraan ei pushata suoraan (haarasuojaus GitHubissa).
+`main` is protected (ruleset `main-suojaus`): PR required, required status check **Tests and checks**, no force pushes or deletion.
 
-## Paikallinen kehitys
+## Local development
 
-Vaatii Node 22 ja npm 11 (`npm install -g npm@11`).
+Requires Node 22. Use npm 11 for installing or updating dependencies (`npm install -g npm@11`).
 
 ```sh
-npm ci                     # asennus lukitiedoston mukaan
-npm test                   # testit (paikallinen D1, ei koske pilveen)
-npm run db:migrate:local   # paikallinen kanta wrangler devia varten
+npm ci                     # install from lockfile
+npm test                   # tests (local D1, never touches the cloud)
+npm run db:migrate:local   # local database for wrangler dev
 npm run dev                # http://localhost:8787
 ```
 
-## Julkaisu (Cloudflare Workers Builds)
+## Deployment (Cloudflare Workers Builds)
 
-| Asetus | Arvo |
+| Setting | Value |
 |---|---|
 | Production branch | `main` |
 | Build command | `npm test` |
-| Deploy command | `npm run deploy` (migraatiot → `wrangler deploy`) |
-| Preview command | `npm run preview` (preview-kannan migraatiot → `wrangler preview`) |
+| Deploy command | `npm run deploy` (migrations → `wrangler deploy`) |
+| Preview command | `npm run preview` (preview DB migrations → `wrangler preview`) |
 
-Jos testi epäonnistuu, julkaisu pysähtyy ja vanha versio jää voimaan.
+If a test fails, the deployment stops and the previous version stays live.
 
-**Paluu edelliseen versioon:** Cloudflare → Workers & Pages → cf-test → Deployments → aiempi versio → Rollback,
-tai GitHubissa *Revert* PR:lle. Huom: rollback ei peru tietokantamigraatioita.
+**Rollback:** Cloudflare → Workers & Pages → cf-test → Deployments → previous version → Rollback,
+or *Revert* the PR on GitHub. Note: a rollback does not undo database migrations.
 
-## Dokumentit
+## Documents
 
-- [docs/TURVALLISUUS.md](docs/TURVALLISUUS.md) – turvallisuusvaatimukset ja tarkastuksen tulokset
-- [CHANGELOG.md](CHANGELOG.md) – muutosloki
-- [CLAUDE.md](CLAUDE.md) – ohjeet tekoälyavustajalle tässä repossa
+- [SECURITY.md](SECURITY.md) – security requirements and review results
+- [CHANGELOG.md](CHANGELOG.md) – change log
+- [CLAUDE.md](CLAUDE.md) – instructions for the AI assistant in this repo

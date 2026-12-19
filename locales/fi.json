@@ -1,0 +1,22 @@
+{
+  "app.title": "Vieraskirja",
+  "env.label": "Ympäristö: {env}",
+  "lang.switch": "Kieli",
+  "form.name": "Nimi",
+  "form.message": "Viesti",
+  "form.honeypot": "Älä täytä",
+  "form.submit": "Lähetä",
+  "list.heading": "Viimeisimmät viestit",
+  "list.empty": "Ei vielä viestejä.",
+  "error.name.missing": "Nimi puuttuu.",
+  "error.name.tooLong": "Nimi on yli {max} merkkiä.",
+  "error.name.invalidChars": "Nimessä on kiellettyjä merkkejä.",
+  "error.message.missing": "Viesti puuttuu.",
+  "error.message.tooLong": "Viesti on yli {max} merkkiä.",
+  "error.message.invalidChars": "Viestissä on kiellettyjä merkkejä.",
+  "http.forbidden": "Pyyntö hylätty.",
+  "http.unsupportedType": "Väärä sisältötyyppi.",
+  "http.tooLarge": "Pyyntö on liian suuri.",
+  "http.notFound": "Sivua ei löytynyt.",
+  "http.serverError": "Palvelussa tapahtui virhe."
+}

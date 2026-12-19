@@ -2,8 +2,8 @@ import path from "node:path";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
-// Testit ajetaan oikeassa Workers-ajoympäristössä (Miniflare) paikallisella D1-kannalla.
-// Ne eivät koske Cloudflaren tuotanto- tai preview-kantoihin.
+// Tests run in the real Workers runtime (Miniflare) with a local D1 database.
+// They never touch the production or preview databases on Cloudflare.
 export default defineConfig({
   plugins: [
     cloudflareTest(async () => {

@@ -1,6 +1,6 @@
 {
-  // Käytetään VAIN preview-tietokannan migraatioihin (npm run db:migrate:preview).
-  // Pidä database_name ja database_id samoina kuin wrangler.jsonc:n previews-lohkossa.
+  // Used ONLY for preview database migrations (npm run db:migrate:preview).
+  // Keep database_name and database_id identical to the previews block in wrangler.jsonc.
   "name": "cf-test",
   "compatibility_date": "2026-12-17",
   "d1_databases": [
