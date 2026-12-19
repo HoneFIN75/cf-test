@@ -4,6 +4,9 @@ Muoto: [Keep a Changelog](https://keepachangelog.com/fi/1.1.0/), versiointi: [Se
 
 ## [Julkaisematon]
 
+### Korjattu
+- Workerin nimi `testi` → `cf-test` vastaamaan Cloudflaren Workers Builds -liitosta (osoite https://cf-test.rikman.workers.dev). Tietokantojen nimet ennallaan.
+
 ## [0.1.0] – 2026-12-19
 
 ### Lisätty
