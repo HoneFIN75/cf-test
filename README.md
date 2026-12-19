@@ -20,10 +20,12 @@ A guestbook: a form (name + message) and a list of the 20 latest messages.
 | `/` | GET | Page: form and messages. `?lang=fi\|en` sets the language and redirects back to `/` |
 | `/messages` | POST | Stores a message (form), redirects to the front page (303) |
 | `/api/messages` | GET | Messages as JSON |
+| `/privacy` | GET | Privacy notice (fi/en) |
 | `/health` | GET | Health check `{"status":"ok"}` |
 | `/style.css` | GET | Styles |
 
 Limits: name 1–50 characters, message 1–500 characters, request at most 4 KB.
+Retention: messages are deleted after 12 months by a daily Cron Trigger (uses 1 of the 5 free cron triggers).
 
 ## Languages (i18n)
 

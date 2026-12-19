@@ -2,7 +2,11 @@
 // Flow: routing → validation → database → HTML/JSON response.
 // Security principles are documented in SECURITY.md.
 
-import { formatDateTime, isSupported, langCookie, resolveLocale, t } from "./i18n.js";
+import { formatDate, formatDateTime, isSupported, langCookie, resolveLocale, t } from "./i18n.js";
+
+// Messages are deleted automatically after this many months (privacy notice, scheduled clean-up).
+export const RETENTION_MONTHS = 12;
+const PRIVACY_UPDATED = "2026-12-19";
 
 export const LIMITS = {
   nameMax: 50,
@@ -26,7 +30,7 @@ const CSS = `body{font-family:system-ui,sans-serif;max-width:40rem;margin:2rem a
 form{display:grid;gap:.5rem;margin-bottom:2rem}input,textarea,button{font:inherit;padding:.5rem}
 .hp{position:absolute;left:-10000px}.error{color:#b00020}.msg{border-top:1px solid #ddd;padding:.5rem 0}
 .meta{color:#666;font-size:.85rem}.env{background:#fff3cd;padding:.25rem .5rem}
-.lang{text-align:right;font-size:.9rem}.lang a[aria-current]{font-weight:bold;text-decoration:none;color:inherit}`;
+.lang{text-align:right;font-size:.9rem}.notice{font-size:.9rem;color:#555}footer{margin-top:2rem;font-size:.9rem}.lang a[aria-current]{font-weight:bold;text-decoration:none;color:inherit}`;
 
 // ---------- helpers ----------
 
@@ -106,9 +110,9 @@ async function listMessages(db) {
   return results;
 }
 
-function languageSwitch(locale) {
+function languageSwitch(locale, path = "/") {
   const link = (code, label) =>
-    `<a href="/?lang=${code}" lang="${code}"${code === locale ? ' aria-current="true"' : ""}>${label}</a>`;
+    `<a href="${path}?lang=${code}" lang="${code}"${code === locale ? ' aria-current="true"' : ""}>${label}</a>`;
   return `<nav class="lang" aria-label="${escapeHtml(t(locale, "lang.switch"))}">${link("fi", "Suomi")} | ${link("en", "English")}</nav>`;
 }
 
@@ -138,10 +142,38 @@ function page({ locale, messages, errors = [], form = {}, environment }) {
 <label>${tr("form.name")} <input name="name" maxlength="${LIMITS.nameMax}" required value="${escapeHtml(form.name ?? "")}"></label>
 <label>${tr("form.message")} <textarea name="message" maxlength="${LIMITS.messageMax}" rows="4" required>${escapeHtml(form.message ?? "")}</textarea></label>
 <label class="hp" aria-hidden="true">${tr("form.honeypot")} <input name="website" tabindex="-1" autocomplete="off"></label>
+<p class="notice">${tr("form.publicNotice")} <a href="/privacy">${tr("privacy.link")}</a></p>
 <button type="submit">${tr("form.submit")}</button>
 </form>
 <section><h2>${tr("list.heading")}</h2>${list}</section>
+<footer><a href="/privacy">${tr("privacy.link")}</a></footer>
 </body></html>`;
+}
+
+function privacyPage({ locale, env }) {
+  const tr = (key, params) => escapeHtml(t(locale, key, params));
+  const contact = env.PRIVACY_CONTACT || "";
+  const section = (key, params) =>
+    `<h2>${tr(`privacy.${key}.heading`)}</h2><p>${tr(`privacy.${key}.text`, params)}</p>`;
+  return `<!doctype html>
+<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${tr("privacy.title")}</title><link rel="stylesheet" href="/style.css"></head>
+<body>${languageSwitch(locale, "/privacy")}<h1>${tr("privacy.title")}</h1>
+<p class="notice">${tr("privacy.updated", { date: formatDate(PRIVACY_UPDATED, locale) })}</p>
+${section("controller", { name: env.PRIVACY_CONTROLLER || "", email: contact })}
+${section("data")}${section("purpose")}${section("basis")}${section("public")}
+${section("retention", { months: RETENTION_MONTHS })}${section("location")}${section("rights", { email: contact })}
+<p><a href="/">${tr("privacy.back")}</a></p>
+</body></html>`;
+}
+
+/** Delete messages older than the retention period. Runs daily from a Cron Trigger. */
+export async function deleteExpiredMessages(db) {
+  const { meta } = await db
+    .prepare("DELETE FROM messages WHERE created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)")
+    .bind(`-${RETENTION_MONTHS} months`)
+    .run();
+  return meta?.changes ?? 0;
 }
 
 /**
@@ -212,6 +244,13 @@ async function route(request, env) {
     }
     return html(page({ locale, messages: await listMessages(env.DB), environment: env.ENVIRONMENT }));
   }
+  if (pathname === "/privacy" && (method === "GET" || method === "HEAD")) {
+    const lang = url.searchParams.get("lang");
+    if (lang && isSupported(lang)) {
+      return redirect(new URL("/privacy", request.url).toString(), { "Set-Cookie": langCookie(lang) });
+    }
+    return html(privacyPage({ locale, env }));
+  }
   if (pathname === "/style.css" && method === "GET") {
     return new Response(CSS, {
       headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=3600" },
@@ -239,5 +278,13 @@ export default {
       console.error("Unhandled error", err);
       return withSecurityHeaders(html(t(resolveLocale(request), "http.serverError"), 500));
     }
+  },
+
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(
+      deleteExpiredMessages(env.DB).then((deleted) =>
+        console.log(JSON.stringify({ event: "retention.cleanup", deleted, cron: controller.cron })),
+      ),
+    );
   },
 };

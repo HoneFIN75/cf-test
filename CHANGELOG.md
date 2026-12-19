@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [0.3.0] – 2026-12-19
+
+### Added
+- Privacy notice `/privacy` in Finnish and English: controller, data stored, purpose, legal basis,
+  public visibility, retention, location, rights. Linked under the form and in the footer.
+- Notice under the form that names and messages are public.
+- Retention: messages older than 12 months are deleted by a daily Cron Trigger (`17 3 * * *`).
+- Settings `PRIVACY_CONTROLLER` and `PRIVACY_CONTACT`.
+- 4 new tests (privacy page fi/en, front-page notice, retention clean-up).
+
 ## [0.2.0] – 2026-12-19
 
 ### Added

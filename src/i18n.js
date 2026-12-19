@@ -45,3 +45,12 @@ export function formatDateTime(iso, locale) {
     minute: "2-digit",
   }).format(new Date(iso));
 }
+
+export function formatDate(isoDate, locale) {
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale] ?? INTL_LOCALE[DEFAULT_LOCALE], {
+    timeZone: TIME_ZONE,
+    day: "numeric",
+    month: locale === "en" ? "short" : "numeric",
+    year: "numeric",
+  }).format(new Date(`${isoDate}T12:00:00Z`));
+}
