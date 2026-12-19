@@ -3,7 +3,7 @@
 The review is done with this checklist for every significant change.
 Status: ✅ in place · ⚠️ known gap · ➖ not applicable to this app.
 
-## Review 2026-12-19 (version 0.2.0)
+## Review 2026-12-19 (version 0.3.0)
 
 | # | Area | Requirement | Implementation | Test | Status |
 |---|---|---|---|---|---|
@@ -22,7 +22,7 @@ Status: ✅ in place · ⚠️ known gap · ➖ not applicable to this app.
 | 13 | Environment separation | Previews never touch production data | Separate `testi-db-preview` | – | ✅ |
 | 14 | Spam / load | Bots and mass posting blocked | Honeypot field only | honeypot test | ⚠️ |
 | 15 | Preview URLs | Not public while unfinished | **Cloudflare Access** on preview URLs: group *Ylläpitäjät*, OTP or passkey, 24 h session | verified manually 2026-12-19 | ✅ |
-| 16 | Personal data (GDPR) | Users told what is stored; deletion possible | Name and message are public; no privacy notice or deletion feature | – | ⚠️ |
+| 16 | Personal data (GDPR) | Users told what is stored; retention; deletion on request | Privacy notice `/privacy` (fi/en) linked under the form and in the footer; messages deleted automatically after 12 months (daily cron); deletion requests by email to the controller | privacy + retention tests (break-tested) | ✅ |
 | 17 | Authentication | – | No login or admin functions in the app itself | – | ➖ |
 | 18 | Data location | Data in the EU | D1 `jurisdiction: eu` | – | ✅ |
 | 19 | Language cookie | Minimal, not readable by scripts, only accepted values | `lang` cookie: `HttpOnly; Secure; SameSite=Lax`, values `fi`/`en` only, others ignored | i18n tests | ✅ |
@@ -30,7 +30,6 @@ Status: ✅ in place · ⚠️ known gap · ➖ not applicable to this app.
 ### Known gaps and follow-up
 
 - **#14** Before real use: Cloudflare Turnstile (bot check) and/or a per-IP Rate Limiting binding. Check free-plan availability.
-- **#16** Acceptable for testing. In a real service: privacy notice, retention period and handling of deletion requests.
 
 ### Incident 0.1.0: form did not work in the browser
 

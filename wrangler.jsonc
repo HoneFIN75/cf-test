@@ -10,7 +10,14 @@
   "observability": { "enabled": true },
 
   // PRODUCTION: main branch
-  "vars": { "ENVIRONMENT": "production" },
+  "vars": {
+    "ENVIRONMENT": "production",
+    // Shown in the privacy notice (/privacy)
+    "PRIVACY_CONTROLLER": "Tuomo Rikman",
+    "PRIVACY_CONTACT": "tuomo.rikman@gmail.com"
+  },
+  // Daily retention clean-up (deleteExpiredMessages). Previews do not run cron triggers.
+  "triggers": { "crons": ["17 3 * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -22,7 +29,11 @@
 
   // PREVIEW: all other branches. Separate database so testing never touches production data.
   "previews": {
-    "vars": { "ENVIRONMENT": "preview" },
+    "vars": {
+      "ENVIRONMENT": "preview",
+      "PRIVACY_CONTROLLER": "Tuomo Rikman",
+      "PRIVACY_CONTACT": "tuomo.rikman@gmail.com"
+    },
     "d1_databases": [
       {
         "binding": "DB",
