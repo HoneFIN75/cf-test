@@ -17,15 +17,30 @@ A guestbook: a form (name + message) and a list of the 20 latest messages.
 
 | Route | Method | Description |
 |---|---|---|
-| `/` | GET | Page: form and messages. `?lang=fi\|en` sets the language and redirects back to `/` |
+| `/` | GET | Messages; the form for Editors, delete buttons for Administrators. `?lang=fi\|en` on any page sets the language |
 | `/messages` | POST | Stores a message (form), redirects to the front page (303) |
-| `/api/messages` | GET | Messages as JSON |
+| `/messages/<id>/delete` | POST | Deletes a message (Administrator) |
+| `/api/messages` | GET | Messages as JSON (any role) |
 | `/privacy` | GET | Privacy notice (fi/en) |
 | `/health` | GET | Health check `{"status":"ok"}` |
 | `/style.css` | GET | Styles |
 
 Limits: name 1–50 characters, message 1–500 characters, request at most 4 KB.
 Retention: messages are deleted after 12 months by a daily Cron Trigger (uses 1 of the 5 free cron triggers).
+
+## Sign-in and roles
+
+The whole app is behind Cloudflare Access. Who may do what is managed in
+[user-management](https://user-management.rikman.workers.dev) (app `cf-test`):
+
+| Role | Can |
+|---|---|
+| Viewer (*Katselija*) | read messages |
+| Editor (*Muokkaaja*) | read and write |
+| Administrator (*Ylläpitäjä*) | read, write and delete |
+
+`src/auth.js` (identity) and `src/access.js` (roles) are the template modules for new apps.
+Previews call the production user-management (Cloudflare limitation): real roles.
 
 ## Languages (i18n)
 

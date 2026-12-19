@@ -1,6 +1,6 @@
 {
   "name": "cf-test",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Guestbook – template project: Cloudflare Workers + D1, tests, security review, CI and i18n",
   "type": "module",
@@ -33,5 +33,8 @@
     "esbuild@0.28.2": true,
     "workerd@1.20260815.1": true,
     "workerd@1.20261216.1": true
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
   }
 }

@@ -4,6 +4,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [0.4.0] – 2026-12-19
+
+### Added
+- **Sign-in:** the whole app is behind Cloudflare Access (production and previews). Identity from
+  `src/auth.js` (same module as user-management: `ctx.access`, or the verified `Cf-Access-Jwt-Assertion`
+  JWT on preview URLs; fail closed). Settings `ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`.
+- **Roles from user-management** (`src/access.js`, service binding `USER_MANAGEMENT` → `AccessApi`,
+  `props.app = "cf-test"`): Viewer reads, Editor also writes, Administrator also deletes messages.
+  No role → "No access" page. user-management unreachable → 503 (fail closed).
+- Administrators can delete messages (`POST /messages/<id>/delete`, logged as `message.deleted` with the id).
+- Signed-in name and role on the page, and a **Sign out** link (`/cdn-cgi/access/logout`).
+- The language switch works on every page.
+
+### Changed
+- The name of a message comes from the sign-in (user-management's display name), not from the form:
+  nobody can post in someone else's name. The name field and the honeypot are gone (no anonymous posting).
+- Privacy notice: messages are visible only to users with access; Cloudflare Access processes the email
+  for signing in, the guestbook does not store it.
+- `/api/messages` needs a role too.
+
+### Security
+- 70 tests in total, 25 more than before (roles, identity incl. forged/expired JWTs, fail closed). Break-tested: write needs Editor,
+  delete needs Administrator, read needs a role, fail closed when user-management is down, name from
+  the sign-in, CSRF on delete.
+
 ## [0.3.0] – 2026-12-19
 
 ### Added

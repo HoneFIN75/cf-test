@@ -1,6 +1,7 @@
 import { createExecutionContext, createScheduledController, env, SELF, waitOnExecutionContext } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker, { RETENTION_MONTHS } from "../src/index.js";
+import { get } from "./helpers.js";
 
 const BASE = "https://example.com";
 
@@ -27,10 +28,16 @@ describe("privacy notice", () => {
     expect(html).toContain("12 months");
   });
 
-  it("the front page tells that messages are public and links to the notice", async () => {
-    const html = await (await SELF.fetch(`${BASE}/`)).text();
+  it("the front page tells who sees the message and links to the notice", async () => {
+    const html = await (await get("/")).text();
     expect(html).toContain('href="/privacy"');
-    expect(html).toContain("näkyvät julkisesti");
+    expect(html).toContain("kaikille, joilla on pääsy tähän vieraskirjaan");
+  });
+
+  it("is readable without a role and says messages are visible only to users with access", async () => {
+    const html = await (await SELF.fetch(`${BASE}/privacy`)).text();
+    expect(html).toContain("Näkyvyys");
+    expect(html).toContain("vain niille, joilla on käyttöoikeus");
   });
 });
 

@@ -14,8 +14,16 @@
     "ENVIRONMENT": "production",
     // Shown in the privacy notice (/privacy)
     "PRIVACY_CONTROLLER": "Tuomo Rikman",
-    "PRIVACY_CONTACT": "tuomo.rikman@gmail.com"
+    "PRIVACY_CONTACT": "tuomo.rikman@gmail.com",
+    // Audience tag of the Cloudflare Access application "cf-test" (not a secret).
+    "ACCESS_AUD": "77a67ad02038bd14b47fbcd21a07ccd42e8569f3417e5a6bdff73fb12aa0078c",
+    // Zero Trust team domain: issuer and key source for the Access JWT.
+    "ACCESS_TEAM_DOMAIN": "white-tooth-f3ca.cloudflareaccess.com"
   },
+  // Roles come from user-management (service binding, no public URL). props.app identifies this app.
+  "services": [
+    { "binding": "USER_MANAGEMENT", "service": "user-management", "entrypoint": "AccessApi", "props": { "app": "cf-test" } }
+  ],
   // Daily retention clean-up (deleteExpiredMessages). Previews do not run cron triggers.
   "triggers": { "crons": ["17 3 * * *"] },
   "d1_databases": [
@@ -32,8 +40,15 @@
     "vars": {
       "ENVIRONMENT": "preview",
       "PRIVACY_CONTROLLER": "Tuomo Rikman",
-      "PRIVACY_CONTACT": "tuomo.rikman@gmail.com"
+      "PRIVACY_CONTACT": "tuomo.rikman@gmail.com",
+      // Audience tag of the Access application "cf-test – Previewt" (protects all previews).
+      "ACCESS_AUD": "b0d574741061674de9f61b81768871a10f476551de086fc53564e1597bde49dd",
+      "ACCESS_TEAM_DOMAIN": "white-tooth-f3ca.cloudflareaccess.com"
     },
+    // A preview always calls the production user-management (Cloudflare limitation): real roles, read-only use.
+    "services": [
+      { "binding": "USER_MANAGEMENT", "service": "user-management", "entrypoint": "AccessApi", "props": { "app": "cf-test" } }
+    ],
     "d1_databases": [
       {
         "binding": "DB",
