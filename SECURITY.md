@@ -3,7 +3,7 @@
 The review is done with this checklist for every significant change.
 Status: ✅ in place · ⚠️ known gap · ➖ not applicable to this app.
 
-## Review 2026-12-19 (version 0.3.0)
+## Review 2026-12-19 (version 0.4.0)
 
 | # | Area | Requirement | Implementation | Test | Status |
 |---|---|---|---|---|---|
@@ -20,10 +20,12 @@ Status: ✅ in place · ⚠️ known gap · ➖ not applicable to this app.
 | 11 | Supply chain | Install scripts only for approved packages; Actions pinned to SHA | `allowScripts` (esbuild, workerd); SHA pinning | – | ✅ |
 | 12 | Least privilege | CI read-only | `permissions: contents: read`, `persist-credentials: false` | – | ✅ |
 | 13 | Environment separation | Previews never touch production data | Separate `testi-db-preview` | – | ✅ |
-| 14 | Spam / load | Bots and mass posting blocked | Honeypot field only | honeypot test | ⚠️ |
+| 14 | Spam / load | Bots and mass posting blocked | Only signed-in users with the Editor role can post; Administrators can delete messages | role tests | ✅ |
 | 15 | Preview URLs | Not public while unfinished | **Cloudflare Access** on preview URLs: group *Ylläpitäjät*, OTP or passkey, 24 h session | verified manually 2026-12-19 | ✅ |
 | 16 | Personal data (GDPR) | Users told what is stored; retention; deletion on request | Privacy notice `/privacy` (fi/en) linked under the form and in the footer; messages deleted automatically after 12 months (daily cron); deletion requests by email to the controller | privacy + retention tests (break-tested) | ✅ |
-| 17 | Authentication | – | No login or admin functions in the app itself | – | ➖ |
+| 17 | Authentication | Only Cloudflare Access identities; fail closed | Whole app behind the Access application `cf-test` (groups `app:cf-test` and *Ylläpitäjät*); `getActor()` reads `ctx.access` or verifies the Access JWT (`jose`; team keys, issuer, audience `ACCESS_AUD`, expiry) | identity tests incl. forged/expired JWTs | ✅ |
+| 20 | Authorisation | Roles decided centrally; checked on every request | `getAccess()` from user-management via service binding (`props.app = "cf-test"`, so cf-test cannot read other apps' roles); `can()` per action; unreachable → 503 | role tests (break-tested) | ✅ |
+| 21 | Message authorship | Nobody can post in someone else's name | Name taken from the sign-in, form field ignored | name test (break-tested) | ✅ |
 | 18 | Data location | Data in the EU | D1 `jurisdiction: eu` | – | ✅ |
 | 19 | Language cookie | Minimal, not readable by scripts, only accepted values | `lang` cookie: `HttpOnly; Secure; SameSite=Lax`, values `fi`/`en` only, others ignored | i18n tests | ✅ |
 
@@ -39,6 +41,12 @@ themselves instead of simulating browser behaviour.
 Fix in 0.1.1: `same-origin` policy and a `Sec-Fetch-Site` check. Regression tests added.
 **Lesson:** the combined effect of security headers and CSRF checks is always tried in a real
 browser on the Preview URL before merging.
+
+### Change 0.4.0: Access application before the code
+
+The Access application `cf-test` (Worker destination, groups `app:cf-test` and *Ylläpitäjät*,
+OTP or passkey, 24 h session) was created before 0.4.0 was merged, following the lesson from
+user-management incident 0.1.0. From then on the old public guestbook was behind sign-in.
 
 ## How the review is done
 

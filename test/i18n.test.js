@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import en from "../locales/en.json";
 import fi from "../locales/fi.json";
 import { formatDateTime, resolveLocale, t } from "../src/i18n.js";
+import { get, post } from "./helpers.js";
 
 const BASE = "https://example.com";
 
@@ -65,7 +66,7 @@ describe("formatDateTime()", () => {
 
 describe("language switching in the UI", () => {
   it("renders Finnish by default with lang=fi", async () => {
-    const html = await (await SELF.fetch(`${BASE}/`)).text();
+    const html = await (await get("/")).text();
     expect(html).toContain('<html lang="fi">');
     expect(html).toContain("Vieraskirja");
   });
@@ -82,29 +83,21 @@ describe("language switching in the UI", () => {
   });
 
   it("?lang with an unsupported value is ignored", async () => {
-    const res = await SELF.fetch(`${BASE}/?lang=xx`, { redirect: "manual" });
+    const res = await get("/?lang=xx");
     expect(res.status).toBe(200);
     expect(res.headers.get("Set-Cookie")).toBeNull();
   });
 
   it("renders English when the cookie says so", async () => {
-    const html = await (await SELF.fetch(`${BASE}/`, { headers: { Cookie: "lang=en" } })).text();
+    const html = await (await get("/", undefined, { Cookie: "lang=en" })).text();
     expect(html).toContain('<html lang="en">');
     expect(html).toContain("Guestbook");
     expect(html).toContain("No messages yet.");
   });
 
   it("validation errors are shown in the selected language", async () => {
-    const res = await SELF.fetch(`${BASE}/messages`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Origin: BASE,
-        Cookie: "lang=en",
-      },
-      body: "name=&message=x",
-    });
+    const res = await post("/messages", { message: "" }, { cookie: "lang=en" });
     expect(res.status).toBe(400);
-    expect(await res.text()).toContain("Name is missing.");
+    expect(await res.text()).toContain("Message is missing.");
   });
 });
